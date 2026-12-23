@@ -19,13 +19,9 @@ import {
 } from
 "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-import {
-    getStorage,
-    ref,
-    uploadBytes,
-    getDownloadURL
-} from
-"https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
+// CLOUDINARY CONFIGURATION
+const CLOUD_NAME = "soadqsyd";
+const UPLOAD_PRESET = "adspace_upload";
 
 // FIREBASE CONFIGURATION
 const firebaseConfig = {
@@ -38,12 +34,12 @@ const firebaseConfig = {
     measurementId: "G-2GP9YQ45ZP"
 };
 
-// Initialize Firebase
+// INITIALIZE FIREBASE
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const storage = getStorage(app);
 
+// WEBSITE ELEMENTS
 const form = document.getElementById("adForm");
 const mediaInput = document.getElementById("media");
 const preview = document.getElementById("preview");
@@ -55,12 +51,11 @@ let allAds = [];
 let previewURL = null;
 let currentUser = null;
 
-// Sign in before allowing uploads
+// AUTHENTICATION
 signInAnonymously(auth)
 .then(result => {
     currentUser = result.user;
     console.log("AdSpace connected to Firebase!");
-
     startAdsListener();
 })
 .catch(error => {
@@ -69,15 +64,16 @@ signInAnonymously(auth)
         "Could not connect. Please refresh the website.";
 });
 
-// Image and video preview
+// IMAGE AND VIDEO PREVIEW
 mediaInput.addEventListener("change", function() {
     preview.replaceChildren();
 
     const file = this.files[0];
-
     if (!file) return;
 
-    if (previewURL) URL.revokeObjectURL(previewURL);
+    if (previewURL) {
+        URL.revokeObjectURL(previewURL);
+    }
 
     previewURL = URL.createObjectURL(file);
 
@@ -94,8 +90,40 @@ mediaInput.addEventListener("change", function() {
     preview.appendChild(element);
 });
 
-// Upload advertisement
+// UPLOAD TO CLOUDINARY
+async function uploadToCloudinary(file) {
+
+    const resourceType = file.type.startsWith("video/")
+        ? "video"
+        : "image";
+
+    const uploadURL =
+        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${resourceType}/upload`;
+
+    const formData = new FormData();
+
+    formData.append("file", file);
+    formData.append("upload_preset", UPLOAD_PRESET);
+
+    const response = await fetch(uploadURL, {
+        method: "POST",
+        body: formData
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.error?.message || "Cloudinary upload failed."
+        );
+    }
+
+    return result.secure_url;
+}
+
+// PUBLISH ADVERTISEMENT
 form.addEventListener("submit", async function(event) {
+
     event.preventDefault();
 
     if (!currentUser) {
@@ -119,7 +147,7 @@ form.addEventListener("submit", async function(event) {
     ];
 
     if (!allowedTypes.includes(file.type)) {
-        alert("Choose a JPG, PNG, WebP, MP4 or WebM file.");
+        alert("Choose JPG, PNG, WebP, MP4 or WebM.");
         return;
     }
 
@@ -128,11 +156,15 @@ form.addEventListener("submit", async function(event) {
         return;
     }
 
-    const button = form.querySelector('button[type="submit"]');
+    const button = form.querySelector(
+        'button[type="submit"]'
+    );
+
     button.disabled = true;
     button.textContent = "Uploading...";
 
     try {
+
         const business =
             document.getElementById("business").value.trim();
 
@@ -148,37 +180,39 @@ form.addEventListener("submit", async function(event) {
         const whatsapp =
             document.getElementById("whatsapp").value.replace(/\D/g, "");
 
-        if (!business || !title || !category ||
-            !description || whatsapp.length < 10) {
-            throw new Error("Please complete all fields correctly.");
+        if (
+            !business ||
+            !title ||
+            !category ||
+            !description ||
+            whatsapp.length < 10
+        ) {
+            throw new Error(
+                "Please complete all fields correctly."
+            );
         }
 
-        // Upload media to Firebase Storage
-        const fileName = Date.now() + "_" +
-            file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        // UPLOAD MEDIA TO CLOUDINARY
+        const mediaURL = await uploadToCloudinary(file);
 
-        const fileRef = ref(
-            storage,
-            "advertisements/" + currentUser.uid + "/" + fileName
-        );
-
-        await uploadBytes(fileRef, file, {
-            contentType: file.type
-        });
-
-        const mediaURL = await getDownloadURL(fileRef);
-
-        // Save advertisement details in Firestore
+        // SAVE ADVERTISEMENT TO FIRESTORE
         await addDoc(collection(db, "advertisements"), {
+
             business,
             title,
             category,
             description,
             whatsapp,
+
             mediaURL,
-            mediaType: file.type,
+
+            mediaType: file.type.startsWith("video/")
+                ? "video"
+                : "image",
+
             owner: currentUser.uid,
             createdAt: serverTimestamp()
+
         });
 
         alert("Advertisement successfully published!");
@@ -186,46 +220,61 @@ form.addEventListener("submit", async function(event) {
         form.reset();
         preview.replaceChildren();
 
-        if (previewURL) URL.revokeObjectURL(previewURL);
-        previewURL = null;
+        if (previewURL) {
+            URL.revokeObjectURL(previewURL);
+            previewURL = null;
+        }
 
     } catch(error) {
+
         console.error(error);
         alert("Upload failed: " + error.message);
 
     } finally {
+
         button.disabled = false;
         button.textContent = "Publish Advertisement";
+
     }
+
 });
 
-// Listen for advertisements from ALL devices
+// LISTEN FOR ADVERTISEMENTS FROM ALL DEVICES
 function startAdsListener() {
+
     const adsQuery = query(
         collection(db, "advertisements"),
         orderBy("createdAt", "desc")
     );
 
     onSnapshot(adsQuery, snapshot => {
+
         allAds = snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
         }));
 
         displayAds();
+
     }, error => {
-        console.error("Advertisement loading error:", error);
-        container.textContent = "Unable to load advertisements.";
+
+        console.error(error);
+        container.textContent =
+            "Unable to load advertisements.";
+
     });
+
 }
 
-// Display advertisements
+// DISPLAY ADVERTISEMENTS
 function displayAds() {
+
     container.replaceChildren();
 
     const keyword = search.value.toLowerCase();
 
     const filtered = allAds.filter(ad => {
+
         const matchesCategory =
             selectedCategory === "All" ||
             ad.category === selectedCategory;
@@ -236,27 +285,32 @@ function displayAds() {
             (ad.description || "").toLowerCase().includes(keyword);
 
         return matchesCategory && matchesSearch;
+
     });
 
     if (!filtered.length) {
+
         const message = document.createElement("p");
         message.className = "empty";
         message.textContent = "No advertisements found.";
+
         container.appendChild(message);
         return;
+
     }
 
     filtered.forEach(ad => {
+
         const card = document.createElement("article");
         card.className = "ad-card";
 
         const media = document.createElement(
-            ad.mediaType.startsWith("video/") ? "video" : "img"
+            ad.mediaType === "video" ? "video" : "img"
         );
 
         media.src = ad.mediaURL;
 
-        if (media.tagName === "VIDEO") {
+        if (ad.mediaType === "video") {
             media.controls = true;
             media.preload = "metadata";
         } else {
@@ -280,10 +334,13 @@ function displayAds() {
         description.textContent = ad.description;
 
         const contact = document.createElement("a");
+
         contact.className = "whatsapp-btn";
         contact.textContent = "Contact on WhatsApp";
+
         contact.href =
             "https://wa.me/" + encodeURIComponent(ad.whatsapp);
+
         contact.target = "_blank";
         contact.rel = "noopener noreferrer";
 
@@ -297,25 +354,36 @@ function displayAds() {
 
         card.append(media, info);
         container.appendChild(card);
+
     });
+
 }
 
-// Search
+// SEARCH
 search.addEventListener("input", displayAds);
 
-// Category filtering
+// CATEGORY FILTERING
 document.querySelectorAll(".category-list button")
 .forEach(button => {
+
     button.addEventListener("click", function() {
+
         selectedCategory = this.dataset.category;
 
         document.querySelectorAll(".category-list button")
         .forEach(btn => btn.classList.remove("active"));
 
         this.classList.add("active");
+
         displayAds();
+
     });
+
 });
 
-document.querySelector('[data-category="All"]')
-.classList.add("active");
+const allCategoryButton =
+    document.querySelector('[data-category="All"]');
+
+if (allCategoryButton) {
+    allCategoryButton.classList.add("active");
+}
