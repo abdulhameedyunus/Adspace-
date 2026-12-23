@@ -1,0 +1,417 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #ffffff;
+    color: #17243a;
+    line-height: 1.6;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 8%;
+    background: #ffffff;
+    border-bottom: 1px solid #eeeeee;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.logo {
+    font-size: 27px;
+    font-weight: bold;
+    color: #142b50;
+}
+
+.logo span {
+    color: #e7a638;
+}
+
+nav {
+    display: flex;
+    gap: 25px;
+}
+
+nav a {
+    color: #34445d;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+nav a:hover {
+    color: #e7a638;
+}
+
+.nav-btn, .primary-btn {
+    background: #e7a638;
+    color: #142b50;
+    padding: 12px 20px;
+    border-radius: 5px;
+    text-decoration: none;
+    font-weight: bold;
+    border: none;
+    cursor: pointer;
+    display: inline-block;
+}
+
+.hero {
+    min-height: 490px;
+    padding: 110px 8%;
+    background:
+    linear-gradient(90deg, #ffffff 35%, rgba(255,255,255,.65)),
+    url("https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1600")
+    center/cover;
+}
+
+.hero-content {
+    max-width: 650px;
+}
+
+.tagline {
+    color: #c68b25;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    margin-bottom: 15px;
+}
+
+.hero h1 {
+    font-size: clamp(38px, 6vw, 65px);
+    line-height: 1.15;
+    margin-bottom: 20px;
+    color: #142b50;
+}
+
+.hero h1 span {
+    color: #d99a2b;
+}
+
+.hero-content > p:not(.tagline) {
+    color: #667085;
+    margin-bottom: 30px;
+}
+
+.categories, .explore {
+    padding: 65px 8%;
+}
+
+.categories h2, .explore h2 {
+    margin-bottom: 25px;
+    color: #142b50;
+}
+
+.category-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.category-list button {
+    background: #f5f7fa;
+    color: #34445d;
+    border: 1px solid #e2e7ef;
+    padding: 11px 20px;
+    border-radius: 25px;
+    cursor: pointer;
+}
+
+.category-list button:hover,
+.category-list button.active {
+    background: #e7a638;
+    color: #142b50;
+}
+
+#search {
+    width: 100%;
+    padding: 16px;
+    margin: 15px 0 30px;
+    background: #f8f9fb;
+    border: 1px solid #e1e5eb;
+    border-radius: 6px;
+    color: #17243a;
+    outline: none;
+}
+
+.ads-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 25px;
+}
+
+.ad-card {
+    background: #ffffff;
+    border: 1px solid #e8ebf0;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 4px 15px rgba(20,43,80,.06);
+}
+
+.ad-card img, .ad-card video {
+    width: 100%;
+    height: 210px;
+    object-fit: cover;
+    background: #f5f7fa;
+}
+
+.ad-info {
+    padding: 18px;
+}
+
+.ad-info h3 {
+    margin-bottom: 8px;
+    color: #142b50;
+}
+
+.ad-info p {
+    color: #667085;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+.ad-category {
+    color: #c68b25;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.whatsapp-btn {
+    display: block;
+    text-align: center;
+    background: #168d54;
+    color: white;
+    text-decoration: none;
+    padding: 11px;
+    border-radius: 5px;
+    margin-top: 15px;
+}
+
+.pricing {
+    padding: 75px 8%;
+    background: #f7f9fc;
+    text-align: center;
+}
+
+.pricing-heading h2 {
+    font-size: 32px;
+    color: #142b50;
+}
+
+.pricing-heading > p:last-child {
+    color: #667085;
+}
+
+.currency-box {
+    max-width: 330px;
+    margin: 30px auto;
+    text-align: left;
+}
+
+.currency-box label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+.currency-box select {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #dce2ea;
+    background: white;
+    border-radius: 6px;
+    color: #142b50;
+}
+
+.pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 22px;
+    margin-top: 35px;
+    text-align: left;
+}
+
+.price-card {
+    position: relative;
+    background: white;
+    padding: 30px;
+    border: 1px solid #e3e8ef;
+    border-radius: 10px;
+    box-shadow: 0 5px 20px rgba(20,43,80,.05);
+}
+
+.price-card h3 {
+    color: #142b50;
+    font-size: 22px;
+}
+
+.price-card h2 {
+    color: #c68b25;
+    margin: 18px 0;
+    font-size: 30px;
+}
+
+.price-card p {
+    color: #667085;
+}
+
+.price-card ul {
+    padding-left: 20px;
+    margin: 20px 0;
+    color: #475467;
+}
+
+.price-card li {
+    margin-bottom: 9px;
+}
+
+.popular {
+    border: 2px solid #e7a638;
+}
+
+.popular-tag {
+    background: #e7a638;
+    color: #142b50;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 4px;
+}
+
+.plan-btn {
+    width: 100%;
+    padding: 13px;
+    background: #142b50;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.popular .plan-btn {
+    background: #e7a638;
+    color: #142b50;
+}
+
+.price-note {
+    color: #7b8493;
+    font-size: 12px;
+    margin-top: 25px;
+}
+
+.upload-section {
+    padding: 70px 8%;
+    background: #ffffff;
+}
+
+.upload-box {
+    max-width: 650px;
+    margin: auto;
+}
+
+.upload-box h2 {
+    font-size: 30px;
+    color: #142b50;
+    margin-bottom: 10px;
+}
+
+.upload-box > p:not(.tagline) {
+    color: #667085;
+    margin-bottom: 25px;
+}
+
+form label {
+    display: block;
+    margin: 18px 0 8px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+form input, form select, form textarea {
+    width: 100%;
+    padding: 14px;
+    background: #f8f9fb;
+    color: #17243a;
+    border: 1px solid #dce2ea;
+    border-radius: 5px;
+    outline: none;
+}
+
+form textarea {
+    height: 120px;
+    resize: vertical;
+}
+
+form .primary-btn {
+    margin-top: 25px;
+    width: 100%;
+    font-size: 15px;
+}
+
+#preview img, #preview video {
+    max-width: 100%;
+    max-height: 250px;
+    margin-top: 15px;
+    border-radius: 8px;
+}
+
+.empty {
+    color: #667085;
+}
+
+footer {
+    text-align: center;
+    padding: 35px 15px;
+    background: #f7f9fc;
+    color: #667085;
+    border-top: 1px solid #e8ebf0;
+}
+
+footer .logo {
+    margin-bottom: 10px;
+}
+
+@media(max-width: 700px) {
+    header {
+        flex-wrap: wrap;
+        gap: 15px;
+        padding: 15px 5%;
+    }
+
+    nav {
+        width: 100%;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    nav a {
+        font-size: 12px;
+    }
+
+    .nav-btn {
+        display: none;
+    }
+
+    .hero {
+        padding: 85px 6%;
+    }
+
+    .categories, .explore {
+        padding: 45px 6%;
+    }
+
+    .pricing, .upload-section {
+        padding: 50px 6%;
+    }
+}
