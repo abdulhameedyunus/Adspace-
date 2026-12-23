@@ -1,4 +1,49 @@
 
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+    getAuth,
+    signInAnonymously
+} from
+"https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    serverTimestamp
+} from
+"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+import {
+    getStorage,
+    ref,
+    uploadBytes,
+    getDownloadURL
+} from
+"https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
+
+// FIREBASE CONFIGURATION
+const firebaseConfig = {
+    apiKey: "AIzaSyBvV_nQqdLQY2_MnxTbGybpN_oXOMmd6MQ",
+    authDomain: "adspace-90145.firebaseapp.com",
+    projectId: "adspace-90145",
+    storageBucket: "adspace-90145.firebasestorage.app",
+    messagingSenderId: "196371113088",
+    appId: "1:196371113088:web:fa91adc39bc780e5b87265",
+    measurementId: "G-2GP9YQ45ZP"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
 const form = document.getElementById("adForm");
 const mediaInput = document.getElementById("media");
 const preview = document.getElementById("preview");
@@ -6,36 +51,25 @@ const container = document.getElementById("ads-container");
 const search = document.getElementById("search");
 
 let selectedCategory = "All";
+let allAds = [];
 let previewURL = null;
+let currentUser = null;
 
-// Create a local database
-const request = indexedDB.open("AdSpaceDB", 1);
+// Sign in before allowing uploads
+signInAnonymously(auth)
+.then(result => {
+    currentUser = result.user;
+    console.log("AdSpace connected to Firebase!");
 
-request.onupgradeneeded = function(event) {
-    const db = event.target.result;
+    startAdsListener();
+})
+.catch(error => {
+    console.error("Authentication error:", error);
+    container.textContent =
+        "Could not connect. Please refresh the website.";
+});
 
-    db.createObjectStore("ads", {
-        keyPath: "id",
-        autoIncrement: true
-    });
-};
-
-request.onsuccess = function(event) {
-    loadAds();
-};
-
-// Database helper
-function getDB() {
-    return new Promise((resolve, reject) => {
-        if (!request.result) {
-            reject("Database unavailable");
-            return;
-        }
-        resolve(request.result);
-    });
-}
-
-// Preview uploaded media
+// Image and video preview
 mediaInput.addEventListener("change", function() {
     preview.replaceChildren();
 
@@ -47,120 +81,164 @@ mediaInput.addEventListener("change", function() {
 
     previewURL = URL.createObjectURL(file);
 
-    let element;
-
-    if (file.type.startsWith("image/")) {
-        element = document.createElement("img");
-    } else if (file.type.startsWith("video/")) {
-        element = document.createElement("video");
-        element.controls = true;
-    } else {
-        alert("Please select an image or video.");
-        this.value = "";
-        return;
-    }
+    const element = document.createElement(
+        file.type.startsWith("video/") ? "video" : "img"
+    );
 
     element.src = previewURL;
+
+    if (element.tagName === "VIDEO") {
+        element.controls = true;
+    }
+
     preview.appendChild(element);
 });
 
-// Publish advertisement
+// Upload advertisement
 form.addEventListener("submit", async function(event) {
     event.preventDefault();
+
+    if (!currentUser) {
+        alert("Please wait for AdSpace to connect.");
+        return;
+    }
 
     const file = mediaInput.files[0];
 
     if (!file) {
-        alert("Please upload an image or video.");
+        alert("Please select an image or video.");
         return;
     }
 
-    const ad = {
-        business: document.getElementById("business").value.trim(),
-        title: document.getElementById("title").value.trim(),
-        category: document.getElementById("category").value,
-        description: document.getElementById("description").value.trim(),
-        whatsapp: document.getElementById("whatsapp").value.replace(/\D/g, ""),
-        media: file,
-        mediaType: file.type,
-        date: new Date().toISOString()
-    };
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/mp4",
+        "video/webm"
+    ];
 
-    if (!ad.business || !ad.title || !ad.description ||
-        !ad.category || !ad.whatsapp) {
-        alert("Please complete all fields.");
+    if (!allowedTypes.includes(file.type)) {
+        alert("Choose a JPG, PNG, WebP, MP4 or WebM file.");
         return;
     }
 
-    if (ad.whatsapp.length < 10) {
-        alert("Please enter a valid WhatsApp number.");
+    if (file.size > 10 * 1024 * 1024) {
+        alert("File must be smaller than 10MB.");
         return;
     }
+
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "Uploading...";
 
     try {
-        const db = await getDB();
-        const transaction = db.transaction("ads", "readwrite");
+        const business =
+            document.getElementById("business").value.trim();
 
-        transaction.objectStore("ads").add(ad);
+        const title =
+            document.getElementById("title").value.trim();
 
-        transaction.oncomplete = function() {
-            alert("Your advertisement has been published!");
-            form.reset();
-            preview.replaceChildren();
+        const category =
+            document.getElementById("category").value;
 
-            if (previewURL) URL.revokeObjectURL(previewURL);
-            previewURL = null;
+        const description =
+            document.getElementById("description").value.trim();
 
-            loadAds();
-        };
+        const whatsapp =
+            document.getElementById("whatsapp").value.replace(/\D/g, "");
 
-        transaction.onerror = function() {
-            alert("Could not save advertisement.");
-        };
+        if (!business || !title || !category ||
+            !description || whatsapp.length < 10) {
+            throw new Error("Please complete all fields correctly.");
+        }
+
+        // Upload media to Firebase Storage
+        const fileName = Date.now() + "_" +
+            file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+        const fileRef = ref(
+            storage,
+            "advertisements/" + currentUser.uid + "/" + fileName
+        );
+
+        await uploadBytes(fileRef, file, {
+            contentType: file.type
+        });
+
+        const mediaURL = await getDownloadURL(fileRef);
+
+        // Save advertisement details in Firestore
+        await addDoc(collection(db, "advertisements"), {
+            business,
+            title,
+            category,
+            description,
+            whatsapp,
+            mediaURL,
+            mediaType: file.type,
+            owner: currentUser.uid,
+            createdAt: serverTimestamp()
+        });
+
+        alert("Advertisement successfully published!");
+
+        form.reset();
+        preview.replaceChildren();
+
+        if (previewURL) URL.revokeObjectURL(previewURL);
+        previewURL = null;
 
     } catch(error) {
-        alert("Database error. Please try again.");
+        console.error(error);
+        alert("Upload failed: " + error.message);
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Publish Advertisement";
     }
 });
 
-// Load advertisements
-async function loadAds() {
-    try {
-        const db = await getDB();
+// Listen for advertisements from ALL devices
+function startAdsListener() {
+    const adsQuery = query(
+        collection(db, "advertisements"),
+        orderBy("createdAt", "desc")
+    );
 
-        const transaction = db.transaction("ads", "readonly");
-        const store = transaction.objectStore("ads");
-        const result = store.getAll();
+    onSnapshot(adsQuery, snapshot => {
+        allAds = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        }));
 
-        result.onsuccess = function() {
-            displayAds(result.result);
-        };
-
-    } catch(error) {
+        displayAds();
+    }, error => {
+        console.error("Advertisement loading error:", error);
         container.textContent = "Unable to load advertisements.";
-    }
+    });
 }
 
 // Display advertisements
-function displayAds(ads) {
+function displayAds() {
     container.replaceChildren();
 
-    const filtered = ads.filter(ad => {
+    const keyword = search.value.toLowerCase();
+
+    const filtered = allAds.filter(ad => {
         const matchesCategory =
             selectedCategory === "All" ||
             ad.category === selectedCategory;
 
-        const query = search.value.toLowerCase();
-
         const matchesSearch =
-            ad.title.toLowerCase().includes(query) ||
-            ad.business.toLowerCase().includes(query) ||
-            ad.description.toLowerCase().includes(query);
+            (ad.title || "").toLowerCase().includes(keyword) ||
+            (ad.business || "").toLowerCase().includes(keyword) ||
+            (ad.description || "").toLowerCase().includes(keyword);
 
         return matchesCategory && matchesSearch;
     });
 
-    if (filtered.length === 0) {
+    if (!filtered.length) {
         const message = document.createElement("p");
         message.className = "empty";
         message.textContent = "No advertisements found.";
@@ -168,22 +246,22 @@ function displayAds(ads) {
         return;
     }
 
-    filtered.reverse().forEach(ad => {
+    filtered.forEach(ad => {
         const card = document.createElement("article");
         card.className = "ad-card";
 
-        const mediaURL = URL.createObjectURL(ad.media);
-        let mediaElement;
+        const media = document.createElement(
+            ad.mediaType.startsWith("video/") ? "video" : "img"
+        );
 
-        if (ad.mediaType.startsWith("video/")) {
-            mediaElement = document.createElement("video");
-            mediaElement.controls = true;
+        media.src = ad.mediaURL;
+
+        if (media.tagName === "VIDEO") {
+            media.controls = true;
+            media.preload = "metadata";
         } else {
-            mediaElement = document.createElement("img");
-            mediaElement.alt = ad.title;
+            media.alt = ad.title;
         }
-
-        mediaElement.src = mediaURL;
 
         const info = document.createElement("div");
         info.className = "ad-info";
@@ -209,84 +287,35 @@ function displayAds(ads) {
         contact.target = "_blank";
         contact.rel = "noopener noreferrer";
 
-        info.append(category, title, business, description, contact);
-        card.append(mediaElement, info);
+        info.append(
+            category,
+            title,
+            business,
+            description,
+            contact
+        );
+
+        card.append(media, info);
         container.appendChild(card);
     });
 }
 
-// Search advertisements
-search.addEventListener("input", loadAds);
+// Search
+search.addEventListener("input", displayAds);
 
 // Category filtering
-document.querySelectorAll(".category-list button").forEach(button => {
+document.querySelectorAll(".category-list button")
+.forEach(button => {
     button.addEventListener("click", function() {
         selectedCategory = this.dataset.category;
 
         document.querySelectorAll(".category-list button")
-            .forEach(btn => btn.classList.remove("active"));
+        .forEach(btn => btn.classList.remove("active"));
 
         this.classList.add("active");
-        loadAds();
+        displayAds();
     });
 });
 
-// Default active category
-document.querySelector('[data-category="All"]').classList.add("active");
-
-const currencyPrices = {
-    NGN: {
-        symbol: "₦",
-        basic: "2,000",
-        featured: "5,000",
-        premium: "10,000"
-    },
-    USD: {
-        symbol: "$",
-        basic: "2",
-        featured: "5",
-        premium: "10"
-    },
-    EUR: {
-        symbol: "€",
-        basic: "2",
-        featured: "5",
-        premium: "10"
-    },
-    GBP: {
-        symbol: "£",
-        basic: "2",
-        featured: "5",
-        premium: "10"
-    },
-    KES: {
-        symbol: "KSh ",
-        basic: "250",
-        featured: "650",
-        premium: "1,300"
-    }
-};
-
-const currencySelector = document.getElementById("currency");
-
-currencySelector.addEventListener("change", function() {
-    const selected = currencyPrices[this.value];
-
-    document.querySelectorAll("[data-price]").forEach(price => {
-        const plan = price.dataset.price;
-
-        price.textContent =
-            selected.symbol + selected[plan];
-    });
-});
-
-document.querySelectorAll(".plan-btn").forEach(button => {
-    button.addEventListener("click", function() {
-        const plan = this.dataset.plan;
-
-        alert(
-            "You selected the " + plan +
-            " package. Payment processing will be available soon."
-        );
-    });
-});
+document.querySelector('[data-category="All"]')
+.classList.add("active");
